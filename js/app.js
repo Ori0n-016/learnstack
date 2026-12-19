@@ -1,4 +1,4 @@
-const questions = [
+const FALLBACK_QUESTIONS = [
   {
     id: 'q1',
     question: 'Was ist der Unterschied zwischen `git add` und `git commit`?',
@@ -97,7 +97,13 @@ const questions = [
   }
 ];
 
+const API_BASE =
+  location.hostname === 'localhost' || location.hostname === '127.0.0.1'
+  ? 'http://localhost:3000'
+  : null;
+
 const state = {
+    questions: [],
     current: 0,
     score: 0,
     answered: false
@@ -105,13 +111,26 @@ const state = {
 
 const quizRoot = document.querySelector('#quiz-root');
 
+async function loadQuestions() {
+  if (API_BASE) {
+    try {
+      const res = await fetch(`${API_BASE}/api/quiz/questions`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    } catch (err) {
+      console.warn('Backend nicht erreichbar, nutze lokale Fallback-Fragen.', err);
+    }
+  }
+  return FALLBACK_QUESTIONS;
+}
+
 function renderQuestion() {
-    const q = questions[state.current];
+    const q = state.questions[state.current];
     state.answered = false;
 
     quizRoot.innerHTML = `
         <div class="quiz-card">
-            <div class="quiz-progress">Frage ${state.current + 1} von ${questions.length}</div>
+            <div class="quiz-progress">Frage ${state.current + 1} von ${state.questions.length}</div>
             <h3 class="quiz-question">${q.question}</h3>
             <ul class="quiz-options">
                 ${q.options.map((opt, i) =>
@@ -124,64 +143,93 @@ function renderQuestion() {
     `;
 }
 
-function handleAnswer(selectedIndex) {
+async function handleAnswer(selectedIndex) {
     state.answered = true;
-    const q = questions[state.current];
-    const isCorrect = selectedIndex === q.correct;
-    if (isCorrect) state.score++;
+    const q = state.questions[state.current];
+    
+    quizRoot.querySelectorAll('.quiz-option').forEach(btn => (btn.disabled = true));
 
-    quizRoot.querySelectorAll('.quiz-option').forEach((btn, i) => {
-        btn.disabled = true;
-        if (i === q.correct) btn.classList.add('correct');
-        if (i === selectedIndex && !isCorrect) btn. classList.add('wrong');
-    });
+    let result;
 
-    const feedback = quizRoot.querySelector('.quiz-feedback');
-    feedback.hidden = false;
-    feedback.textContent = (isCorrect ? '✅ Richtig. ' : '❌ Falsch. ') + q.explanation;
+    if (API_BASE) {
+      try {
+        const res = await fetch(`${API_BASE}/api/quiz/answer`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ questionId: q.id, answer: selectedIndex })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        result = await res.json();
+      } catch (err) {
+        console.warn('Backend-Fehler, werte lokal aus.', err);
+      }
+    }
 
-    const nextBtn = quizRoot.querySelector('.quiz-next');
-    nextBtn.hidden = false;
-    nextBtn.textContent = 
-        state.current === questions.length - 1 ? 'Ergebnis anzeigen' : 'Weiter';
+      if (!result) {
+    result = {
+      correct: selectedIndex === q.correct,
+      correctIndex: q.correct,
+      explanation: q.explanation
+    };
+  }
+
+  if (result.correct) state.score++;
+
+  quizRoot.querySelectorAll('.quiz-option').forEach((btn, i) => {
+    if (i === result.correctIndex) btn.classList.add('correct');
+    if (i === selectedIndex && !result.correct) btn.classList.add('wrong');
+  });
+
+  const feedback = quizRoot.querySelector('.quiz-feedback');
+  feedback.hidden = false;
+  feedback.textContent = (result.correct ? '✅ Richtig. ' : '❌ Falsch. ') + result.explanation;
+
+  const nextBtn = quizRoot.querySelector('.quiz-next');
+  nextBtn.hidden = false;
+  nextBtn.textContent =
+    state.current === state.questions.length - 1 ? 'Ergebnis anzeigen' : 'Weiter';
 }
 
 function renderResult() {
-    const percent = Math.round((state.score / questions.length) * 100);
-    const passed = percent >= 80;
+  const percent = Math.round((state.score / state.questions.length) * 100);
+  const passed = percent >= 80;
 
-    quizRoot.innerHTML = `
-        <div class="quiz-card quiz-result">
-            <h3>Ergebnis</h3>
-            <p class="quiz-score">${state.score} / ${questions.length}</p>
-            <p>${percent}% - ${passed ? 'Bestanden! 🎉' : 'Noch nicht ganz. Schau dir die Themen nochmal an.'}</p>
-        </div>
-    `;
+  quizRoot.innerHTML = `
+    <div class="quiz-card quiz-result">
+      <h3>Ergebnis</h3>
+      <p class="quiz-score">${state.score} / ${state.questions.length}</p>
+      <p>${percent}% – ${passed ? 'Bestanden! 🎉' : 'Noch nicht ganz.'}</p>
+      <button class="btn btn-primary" id="restart-quiz">Nochmal versuchen</button>
+    </div>
+  `;
 
-    localStorage.setItem(
-        'learnstack.quiz.lastScore',
-        JSON.stringify({
-            score: state.score,
-            total: questions.length,
-            percent,
-            date: new Date().toISOString()
-        })
-    );
+  localStorage.setItem('learnstack.quiz.lastScore', JSON.stringify({
+    score: state.score, total: state.questions.length, percent, date: new Date().toISOString()
+  }));
 }
 
 quizRoot.addEventListener('click', (event) => {
-    const option = event.target.closest('.quiz-option');
-    if (option) {
-        if (!state.answered) handleAnswer(Number(option.dataset.index));
-        return;
-    }
-
-    if (event.target.closest('.quiz-next')) {
-        state.current++;
-        if (state.current >= questions.length) renderResult();
-        else renderQuestion();
-        return;
-    }
+  const option = event.target.closest('.quiz-option');
+  if (option) {
+    if (!state.answered) handleAnswer(Number(option.dataset.index));
+    return;
+  }
+  if (event.target.closest('.quiz-next')) {
+    state.current++;
+    if (state.current >= state.questions.length) renderResult();
+    else renderQuestion();
+    return;
+  }
+  if (event.target.closest('#restart-quiz')) {
+    state.current = 0;
+    state.score = 0;
+    renderQuestion();
+  }
 });
 
-renderQuestion();
+(async function init() {
+  state.questions = await loadQuestions();
+  renderQuestion();
+})();
+
+/* updater */
