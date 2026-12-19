@@ -232,4 +232,4 @@ quizRoot.addEventListener('click', (event) => {
   renderQuestion();
 })();
 
-/* updater 1.0 */
+/* updater 1.1 */
