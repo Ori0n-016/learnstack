@@ -49,8 +49,7 @@ Aber: deine Seite liegt in `frontend/`, nicht im Root. Zwei Optionen:
 
 **Option B (schnell):** Unter Settings → Pages → Source: `main` → `/docs` — und einen `docs`-Ordner anlegen. Umständlich.
 
-**Option C (empfohlen für dich):** Repo umstrukturieren — `index.html` + `css/` + `js/` ins **Root** verschieben. Backend kommt später in einen Unterordner `server/`. Das ist der übliche Layout für simple Full-Stack-Projekte:
-                              
+**Option C (empfohlen für dich):** Repo umstrukturieren — `index.html` + `css/` + `js/` ins **Root** verschieben. Backend kommt später in einen Unterordner `server/`. Das ist der übliche Layout für simple Full-Stack-Projekte:                              
 learnstack/                                                                    
 ├── index.html ← GitHub Pages serviert das                                                           
 ├── css/style.css                                                
