@@ -26,12 +26,13 @@ cd learnstack
 - [x] Phase 1: HTML + CSS
 - [x] Phase 2: JavaScript
 - [x] Phase 3: Git & GitHub
-- [ ] Phase 4: Node.js + Express
+- [x] Phase 4: Node.js + Express
 - [ ] Phase 5: Datenbanken
 - [ ] Phase 6: Auth
 - [ ] Phase 7: React
 - [ ] Phase 8: Deployment
 - [ ] Phase 9: Tests, CI, Sicherheit
+
 
 
 ---
