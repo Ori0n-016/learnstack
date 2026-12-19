@@ -17,3 +17,8 @@ Thumbs.db
 #Editor
 .vscode/settings.json
 *.log
+
+#SQLite - Database
+*.db
+*.db-shm
+*.db-wal
